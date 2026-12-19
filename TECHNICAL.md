@@ -255,12 +255,40 @@ Trên Android, sự kiện `deviceorientationabsolute` cho α tuyệt đối s�
 ### 6.3 Quaternion và làm mượt
 
 ```js
-q = qz(α − bù_hướng) · qx(β) · qy(γ) · qz(−góc_xoay_màn_hình)
+q = qz(α − bù_hướng − alignOff) · qx(β) · qy(γ) · qz(−góc_xoay_màn_hình)
 ```
 
 - **`góc_xoay_màn_hình`:** lấy từ `screen.orientation.angle`, hoặc `window.orientation` trên iOS cũ. Nhờ đó ứng dụng đúng cả khi cầm ngang.
 - **Làm mượt:** mỗi khung hình, quaternion hiện tại tiến 35% về phía quaternion mục tiêu (nlerp, có đảo dấu theo đường ngắn nhất). Cách này lọc rung tay nhưng vẫn phản hồi nhanh.
 - **Ma trận camera:** `M = qmat(q)` là ma trận quay từ hệ camera sang ENU. Hướng nhìn của camera là `−cột z` của M. Từ đó tính phương vị và độ cao hiển thị ở thanh trên.
+
+### 6.4 Định vị lại la bàn
+
+Trong bảng Cài đặt, mục **La bàn** hiện trạng thái nguồn hướng (la bàn kèm sai số, đã căn theo sao, chế độ kéo tay) và có hai nút.
+
+**Hiệu chỉnh lại la bàn** (`recal()`):
+- Xóa độ lệch đã học (`headOff`, `calN`, `rejN`), xóa phần căn theo sao (`alignOff`) và mở khóa la bàn.
+- Mở hộp hướng dẫn `#cal` với thanh tiến trình theo số mẫu hợp lệ (30 mẫu).
+- Lời nhắc thay đổi theo tình huống:
+  - chưa có cảm biến;
+  - cạnh trên điện thoại gần thẳng đứng (`hz ≤ 0.5`): nhắc hạ camera về phía chân trời;
+  - `webkitCompassAccuracy > 20°`: nhắc lắc hình số 8 và tránh xa kim loại;
+  - đang đọc mẫu.
+- Tự đóng sau 1,2 giây khi đủ 30 mẫu và sai số ≤ 20°.
+- iOS không cho web gọi màn hình hiệu chỉnh la bàn của hệ thống, nên ứng dụng chỉ hướng dẫn thao tác.
+
+**Căn theo sao** (`openAlign()` / `doAlign()`). Cách này chính xác nhất vì loại bỏ hoàn toàn nhiễu từ trường:
+1. Hiện danh sách thiên thể đang ở độ cao 5–75°:
+   - Mặt Trăng và các hành tinh (không có Mặt Trời);
+   - các sao có cấp ≤ 2,3.
+   Mỗi mục ghi kèm hướng và độ cao để dễ tìm.
+2. Người dùng chọn một mục. Ứng dụng vẽ vòng tròn nét đứt tại vị trí dự đoán của thiên thể, hoặc mũi tên ở mép màn hình nếu nó nằm ngoài khung hình.
+3. Người dùng đưa tâm ngắm vào thiên thể thật rồi bấm **Khớp**:
+   - **Kiểm tra độ cao:** nếu độ cao camera lệch quá 8° so với độ cao của thiên thể, ứng dụng từ chối và nhắc ngước lên hoặc hạ xuống. Độ cao đo bằng gia tốc kế rất chính xác, nên lệch lớn nghĩa là tâm ngắm chưa nằm trên mục tiêu.
+   - **Căn chỉnh:** `alignOff += phương_vị(thiên_thể) − phương_vị(camera)`. Khi dựng tư thế, ứng dụng trừ `alignOff` khỏi α (áp dụng cả cho chế độ kéo tay).
+   - **Khóa la bàn:** `compassLock` được đặt, độ lệch la bàn ngừng cập nhật. Từ đó hướng chỉ dựa vào con quay, vốn trôi rất chậm.
+   - Bấm "Hiệu chỉnh lại la bàn" để bỏ khóa.
+4. `alignOff` không được lưu qua lần mở sau, vì mốc của con quay iOS đổi mỗi phiên.
 
 ---
 
@@ -315,6 +343,9 @@ FOV là góc nhìn theo cạnh dài của khung video. Mặc định **66°**, �
 ---
 
 ## 9. Cài đặt người dùng
+
+Các nút ở thanh trên (dừng hình, cài đặt) dùng nền đặc `#1b2132` có viền sáng, không dùng hiệu ứng kính mờ, để nhìn rõ trên mọi nền camera.
+
 
 Cài đặt được lưu trong `localStorage['skyar']`:
 

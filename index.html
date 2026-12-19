@@ -22,9 +22,10 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}
 #top{top:0;padding-top:max(12px,env(safe-area-inset-top));justify-content:space-between}
 #bottom{bottom:0;padding-bottom:max(14px,env(safe-area-inset-bottom));flex-direction:column;align-items:stretch}
 .pill{background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-radius:999px;padding:8px 14px;font-size:14px;font-variant-numeric:tabular-nums}
-.ic{width:44px;height:44px;border-radius:50%;background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);display:grid;place-items:center}
+.ic{width:44px;height:44px;border-radius:50%;background:#1b2132;border:1.5px solid rgba(255,255,255,.55);box-shadow:0 2px 10px rgba(0,0,0,.45);display:grid;place-items:center}
+.ic:active{background:#2c3550}
 .ic svg{width:22px;height:22px;stroke:#fff;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.ic.on{background:var(--gold)}.ic.on svg{stroke:#111}
+.ic.on{background:var(--gold);border-color:var(--gold)}.ic.on svg{stroke:#111}
 #card{background:var(--glass);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-radius:18px;padding:12px 16px;min-height:62px;display:flex;flex-direction:column;justify-content:center}
 #cName{font-size:20px;font-weight:650;color:var(--gold);line-height:1.15}
 #cSub{font-size:14px;opacity:.8}
@@ -41,6 +42,17 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}
 #sheet{position:fixed;z-index:6;left:0;right:0;bottom:0;background:rgba(14,18,30,.94);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-radius:22px 22px 0 0;padding:18px max(18px,env(safe-area-inset-left)) max(22px,env(safe-area-inset-bottom));transform:translateY(105%);transition:transform .25s ease;max-height:80vh;overflow:auto;touch-action:pan-y}
 #sheet.open{transform:none}
 #diag{font:12px/1.5 ui-monospace,Menlo,monospace;opacity:.7;margin-top:10px;white-space:pre-wrap;-webkit-user-select:text;user-select:text}
+#cal,#align{position:fixed;z-index:5;left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));background:rgba(14,18,30,.92);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-radius:18px;padding:16px}
+#cal{top:22%}#align{bottom:max(14px,env(safe-area-inset-bottom))}
+#cal h3,#align h3{margin:0 0 6px;font-size:18px;color:var(--gold)}
+#cal p,#align p{margin:0 0 10px;font-size:15px;opacity:.9}
+.bar{height:10px;border-radius:5px;background:#273049;overflow:hidden;margin:6px 0 10px}.bar i{display:block;height:100%;width:0;background:var(--gold);transition:width .2s}
+#chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;margin-bottom:8px;touch-action:pan-x}
+#chips button{flex:none;min-height:44px;border-radius:12px;background:#273049;padding:6px 12px;font-size:14px;text-align:left;line-height:1.2}
+#chips button small{display:block;opacity:.65;font-size:12px}
+#chips button.sel{background:var(--gold);color:#111}
+#cstat{font-size:14px;margin:4px 0 2px;opacity:.85}
+.btns button:disabled{opacity:.4}
 #sheet h2{margin:0 0 10px;font-size:18px}
 .row{display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:center;margin:14px 0}
 .row label{font-size:15px}.row output{font-size:14px;color:var(--gold);font-variant-numeric:tabular-nums}
@@ -66,6 +78,19 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}
   </div>
 </div>
 
+<div id="cal" hidden role="dialog" aria-label="Hiệu chỉnh la bàn">
+  <h3>Hiệu chỉnh la bàn</h3>
+  <p id="calTxt">Lắc điện thoại theo hình số 8 vài lần, rồi cầm máy chĩa camera về phía chân trời và giữ yên.</p>
+  <div class="bar"><i id="calBar"></i></div>
+  <div id="calInfo" style="font-size:13px;opacity:.7"></div>
+  <div class="btns"><button id="calCancel">Đóng</button></div>
+</div>
+<div id="align" hidden role="dialog" aria-label="Căn theo sao">
+  <h3>Căn theo sao</h3>
+  <p id="alTxt">Chọn một thiên thể bạn đang nhìn thấy bằng mắt thường:</p>
+  <div id="chips"></div>
+  <div class="btns"><button id="alCancel">Hủy</button><button class="pri" id="alOk" disabled>Khớp</button></div>
+</div>
 <button id="tap" hidden>Chạm vào đây để bật la bàn</button>
 <div class="hud" id="bottom">
   <div id="card">
@@ -77,7 +102,10 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}
 </div>
 
 <div id="sheet" role="dialog" aria-label="Cài đặt">
-  <h2>Hiệu chỉnh</h2>
+  <h2>La bàn</h2>
+  <div id="cstat">—</div>
+  <div class="btns" style="margin-top:8px"><button id="bRecal">Hiệu chỉnh lại la bàn</button><button id="bAlign">Căn theo sao</button></div>
+  <h2 style="margin-top:22px">Hiển thị</h2>
   <div class="row"><label for="fov">Góc nhìn camera</label><output id="fovO"></output>
     <input type="range" id="fov" min="30" max="100" step="0.5"><small>Nếu đường nối lệch “to/nhỏ” hơn sao thật, chỉnh ở đây.</small></div>
   <div class="row"><label for="off">Bù hướng la bàn</label><output id="offO"></output>
@@ -212,7 +240,7 @@ const qmul=(a,b)=>[a[0]*b[0]-a[1]*b[1]-a[2]*b[2]-a[3]*b[3],a[0]*b[1]+a[1]*b[0]+a
 const qax=(x,y,z,deg)=>{const h=deg*D2R/2,s=Math.sin(h);return[Math.cos(h),x*s,y*s,z*s]};
 function qmat(q){const[w,x,y,z]=q;return[1-2*(y*y+z*z),2*(x*y-w*z),2*(x*z+w*y),2*(x*y+w*z),1-2*(x*x+z*z),2*(y*z-w*x),2*(x*z-w*y),2*(y*z+w*x),1-2*(x*x+y*y)]}
 let qT=null,qC=null,orient=null,lastOri=0,frozen=false;
-let headOff=null,absolute=false,compassAcc=null,calN=0,rejN=0,topRel=null,dbgHz=0,raw=null;
+let alignOff=0,compassLock=null,headOff=null,absolute=false,compassAcc=null,calN=0,rejN=0,topRel=null,dbgHz=0,raw=null;
 function scrAngle(){return(screen.orientation&&typeof screen.orientation.angle==='number')?screen.orientation.angle:(window.orientation||0)}
 function onOri(e,abs){
   if(e.alpha==null)return;
@@ -225,7 +253,7 @@ function onOri(e,abs){
     const Mt=qmat(qmul(qmul(qax(0,0,1,a),qax(1,0,0,b)),qax(0,1,0,g)));
     const hz=Math.hypot(Mt[1],Mt[4]);               // horizontal length of the top edge
     topRel=norm(Math.atan2(Mt[1],Mt[4])*R2D);dbgHz=hz;
-    if(hz>0.5){                                       // ignore when the top edge points near-vertical (heading undefined, noisy)
+    if(hz>0.5&&!compassLock){                         // frozen after a star alignment; ignore when the top edge points near-vertical (heading undefined, noisy)
       const t=norm(topRel-e.webkitCompassHeading);
       if(headOff==null){headOff=t;calN=1}
       else{const df=((t-headOff+540)%360)-180;
@@ -328,8 +356,8 @@ function frame(t){
   if(!BOD.length||now-BODt>1000){BOD=bodies(AF.d);BODt=now}
   // pose
   if(!frozen){
-    if(useDrag||(!orient&&performance.now()>4000)){qT=poseQuat(-yaw,90+pitch,0)}
-    else if(orient){qT=poseQuat(orient.a-S.off,orient.b,orient.g)}
+    if(useDrag||(!orient&&performance.now()>4000)){qT=poseQuat(-yaw-alignOff,90+pitch,0)}
+    else if(orient){qT=poseQuat(orient.a-S.off-alignOff,orient.b,orient.g)}
     if(qT){if(!qC)qC=qT.slice();else{let d=qC[0]*qT[0]+qC[1]*qT[1]+qC[2]*qT[2]+qC[3]*qT[3];const s=d<0?-1:1,k=.35;
       for(let i=0;i<4;i++)qC[i]=qC[i]*(1-k)+qT[i]*s*k;const n=Math.hypot(...qC);for(let i=0;i<4;i++)qC[i]/=n}}
   }
@@ -403,13 +431,22 @@ function frame(t){
   // planets, Moon, Sun
   let near=null;
   if(S.plan){cx.textAlign='left';
-    for(const b of BOD){const ww=refract([E[0]*b.v[0]+E[1]*b.v[1]+E[2]*b.v[2],E[3]*b.v[0]+E[4]*b.v[1]+E[5]*b.v[2],E[6]*b.v[0]+E[7]*b.v[1]+E[8]*b.v[2]]);
-      if(b.moon){const pa=.95*D2R*Math.sqrt(Math.max(0,1-ww[2]*ww[2]));const nh=Math.asin(ww[2])-pa,hz=Math.hypot(ww[0],ww[1])||1e-9;ww[0]*=Math.cos(nh)/hz;ww[1]*=Math.cos(nh)/hz;ww[2]=Math.sin(nh)}
+    for(const b of BOD){const ww=bodyW(b,E);
       if(!P(ww,p)||!inView(p,30))continue;
       const r=b.r*zoom;cx.save();cx.shadowColor=b.col;cx.shadowBlur=18;cx.fillStyle=b.col;cx.beginPath();cx.arc(p[0],p[1],r,0,6.283);cx.fill();cx.restore();
       cx.strokeStyle=b.col;cx.lineWidth=1.2;cx.beginPath();cx.arc(p[0],p[1],r+6,0,6.283);cx.stroke();
       cx.font='600 15px -apple-system,sans-serif';textHalo(b.n+(b.moon?` · ${Math.round(b.phase*100)}% sáng`:''),p[0]+r+10,p[1],b.col);
       if(Math.hypot(p[0]-hw,p[1]-hh)<60)near=b}}
+  // alignment target: ring where the catalogue says it is, or an arrow towards it
+  if(alignT){const tw=objW(alignT);
+    if(tw){const c0=M[0]*tw[0]+M[3]*tw[1]+M[6]*tw[2],c1=M[1]*tw[0]+M[4]*tw[1]+M[7]*tw[2];
+      cx.strokeStyle='#ffd27a';cx.fillStyle='#ffd27a';cx.lineWidth=2;
+      if(P(tw,p)&&inView(p,-30)){cx.setLineDash([5,5]);cx.beginPath();cx.arc(p[0],p[1],24,0,6.283);cx.stroke();cx.setLineDash([]);
+        cx.font='600 14px -apple-system,sans-serif';cx.textAlign='center';textHalo('Vị trí dự đoán: '+alignT.n,p[0],p[1]-36,'#ffd27a')}
+      else{const L=Math.hypot(c0,c1)||1,ux=c0/L,uy=-c1/L,r=Math.min(W,H)/2-70,ax=hw+ux*r,ay=hh+uy*r;
+        cx.beginPath();cx.moveTo(ax+ux*18,ay+uy*18);cx.lineTo(ax-uy*10,ay+ux*10);cx.lineTo(ax+uy*10,ay-ux*10);cx.closePath();cx.fill();
+        cx.font='600 14px -apple-system,sans-serif';cx.textAlign='center';textHalo(alignT.n,ax-ux*22,ay-uy*22,'#ffd27a')}}}
+  lastFwdAz=az;lastFwdAlt=alt;
   // reticle
   cx.strokeStyle='rgba(255,255,255,.75)';cx.lineWidth=1.5;cx.beginPath();cx.arc(hw,hh,16,0,6.283);
   cx.moveTo(hw-28,hh);cx.lineTo(hw-20,hh);cx.moveTo(hw+20,hh);cx.lineTo(hw+28,hh);cx.moveTo(hw,hh-28);cx.lineTo(hw,hh-20);cx.moveTo(hw,hh+20);cx.lineTo(hw,hh+28);cx.stroke();
@@ -429,16 +466,81 @@ function frame(t){
     if(compassAcc!=null&&compassAcc>25)m=(m?m+' ':'')+`La bàn sai số ±${Math.round(compassAcc)}°: lắc điện thoại hình số 8 để hiệu chỉnh.`;
     if(frozen)m='Đã dừng hình. '+m;
     $('tap').hidden=!needTap;
+    calTick();
+    $('cstat').textContent=compassLock?`Đã căn theo ${compassLock.n} lúc ${new Date(compassLock.t).toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'})} — la bàn đang khóa.`
+      :(raw&&typeof raw.webkitCompassHeading==='number')?`Đang dùng la bàn · sai số ±${compassAcc==null?'?':Math.round(compassAcc)}° · ${calN>=30?'đã ổn định':'đang hiệu chỉnh'}`
+      :useDrag?'Chế độ kéo tay (không có cảm biến).':absolute?'Đang dùng la bàn của thiết bị.':'Chưa có dữ liệu la bàn.';
     if($('sheet').classList.contains('open')){const f=x=>x==null?'—':(+x).toFixed(1);
       $('diag').textContent=`Chẩn đoán: α ${f(raw&&raw.alpha)}  β ${f(raw&&raw.beta)}  γ ${f(raw&&raw.gamma)}\nLa bàn ${f(raw&&raw.webkitCompassHeading)} (±${f(compassAcc)})  cạnh trên ${f(topRel)}  hz ${f(dbgHz)}\nĐộ lệch ${f(headOff)}  hiệu chỉnh ${calN}  loại bỏ ${rejN}  camera ${f(az)}/${f(alt)}`}
     $('msg').textContent=m;
   }
 }
+function bodyW(b,E){const ww=refract([E[0]*b.v[0]+E[1]*b.v[1]+E[2]*b.v[2],E[3]*b.v[0]+E[4]*b.v[1]+E[5]*b.v[2],E[6]*b.v[0]+E[7]*b.v[1]+E[8]*b.v[2]]);
+  if(b.moon){const pa=.95*D2R*Math.sqrt(Math.max(0,1-ww[2]*ww[2]));const nh=Math.asin(ww[2])-pa,hz=Math.hypot(ww[0],ww[1])||1e-9;ww[0]*=Math.cos(nh)/hz;ww[1]*=Math.cos(nh)/hz;ww[2]=Math.sin(nh)}
+  return ww}
+function starW(v){const m=AF.EP,w=[m[0]*v[0]+m[1]*v[1]+m[2]*v[2],m[3]*v[0]+m[4]*v[1]+m[5]*v[2],m[6]*v[0]+m[7]*v[1]+m[8]*v[2]];return refract(w)}
+function objW(o){if(o.star)return starW(o.v);const b=BOD.find(x=>x.n===o.n);return b?bodyW(b,AF.E):null}
+const azOf=w=>norm(Math.atan2(w[0],w[1])*R2D),altOf=w=>Math.asin(Math.max(-1,Math.min(1,w[2])))*R2D;
 function distSeg(x,y,A,B){const dx=B[0]-A[0],dy=B[1]-A[1],L=dx*dx+dy*dy;let t=L?((x-A[0])*dx+(y-A[1])*dy)/L:0;t=Math.max(0,Math.min(1,t));return Math.hypot(x-A[0]-t*dx,y-A[1]-t*dy)}
 function textHalo(s,x,y,col){cx.lineWidth=3.5;cx.strokeStyle='rgba(0,0,0,.65)';cx.lineJoin='round';cx.strokeText(s,x,y);cx.fillStyle=col;cx.fillText(s,x,y)}
 
 /* ---------- intro sky ---------- */
 let introRun=true;
+
+/* ---------- compass recalibration & star alignment ---------- */
+let alignT=null,lastFwdAz=0,lastFwdAlt=0,calOn=false,calT=0;
+function recal(){headOff=null;calN=0;rejN=0;alignOff=0;compassLock=null;
+  $('sheet').classList.remove('open');$('cal').hidden=false;calOn=true;calT=Date.now()}
+function calTick(){
+  if(!calOn)return;
+  const acc=compassAcc,haveC=raw&&typeof raw.webkitCompassHeading==='number';
+  let prog=Math.min(1,calN/30);if(haveC&&acc!=null&&acc>20)prog=Math.min(prog,.85);
+  $('calBar').style.width=(prog*100)+'%';
+  let t;
+  if(!raw)t='Chưa nhận được dữ liệu cảm biến. Chạm vào màn hình để cấp quyền hướng.';
+  else if(!haveC)t=absolute?'Thiết bị này tự hiệu chỉnh la bàn. Lắc máy hình số 8 vài lần; nếu vẫn lệch, dùng “Căn theo sao”.':'Thiết bị không có la bàn: hãy dùng “Căn theo sao”.';
+  else if(dbgHz<=.5)t='Hạ camera xuống gần chân trời (đừng chĩa thẳng lên trời) để đọc la bàn.';
+  else if(acc!=null&&acc>20)t='Lắc điện thoại theo hình số 8 thêm vài lần, tránh xa xe, cột sắt, loa…';
+  else if(calN<30)t='Giữ yên máy, đang đọc la bàn…';
+  else t='Xong! La bàn đã được hiệu chỉnh.';
+  $('calTxt').textContent=t;
+  $('calInfo').textContent=haveC?`Sai số la bàn: ±${acc==null?'?':Math.round(acc)}° · mẫu: ${Math.min(calN,30)}/30`:'';
+  if(haveC&&calN>=30&&(acc==null||acc<=20)){if(!calT)calT=Date.now();else if(Date.now()-calT>1200){calOn=false;$('cal').hidden=true}}else calT=0;
+  if(!haveC&&Date.now()-calT>6000&&calT){calOn=false;$('cal').hidden=true}
+}
+$('bRecal').onclick=recal;
+$('calCancel').onclick=()=>{calOn=false;$('cal').hidden=true};
+function candidates(){
+  if(!AF)return[];const out=[];
+  const order=['Mặt Trăng','Sao Kim','Sao Mộc','Sao Hỏa','Sao Thủy','Sao Thổ'];
+  for(const n of order){const o={n};const w=objW(o);if(w&&altOf(w)>3&&altOf(w)<75)out.push({o,w})}
+  for(const s of [...NV].sort((a,b)=>a.m-b.m)){if(s.m>2.3)break;const o={n:s.name,v:s.v,star:1};const w=objW(o);if(altOf(w)>5&&altOf(w)<75)out.push({o,w})}
+  return out.slice(0,14)}
+function openAlign(){
+  $('sheet').classList.remove('open');$('align').hidden=false;alignT=null;$('alOk').disabled=true;
+  $('alTxt').textContent='Chọn một thiên thể bạn đang nhìn thấy bằng mắt thường:';
+  const dirs=['B','ĐB','Đ','ĐN','N','TN','T','TB'];
+  const list=candidates();
+  $('chips').innerHTML=list.length?list.map((c,i)=>`<button data-i="${i}">${c.o.n}<small>${dirs[Math.round(azOf(c.w)/45)%8]} · cao ${Math.round(altOf(c.w))}°</small></button>`).join(''):'<p>Chưa có sao sáng nào trên bầu trời lúc này.</p>';
+  $('chips').querySelectorAll('button').forEach(b=>b.onclick=()=>{
+    $('chips').querySelectorAll('button').forEach(x=>x.classList.remove('sel'));b.classList.add('sel');
+    alignT=list[+b.dataset.i].o;$('alOk').disabled=false;
+    $('alTxt').textContent=`Đưa tâm ngắm vào ${alignT.n} thật trên bầu trời (mũi tên vàng chỉ hướng gần đúng), giữ yên rồi bấm Khớp.`});
+}
+function doAlign(){
+  if(!alignT)return;const w=objW(alignT);if(!w)return;
+  const da=altOf(w)-lastFwdAlt;               // tilt is measured precisely, so a big gap means the reticle is not on the target
+  if(Math.abs(da)>8){$('alTxt').textContent=`Tâm ngắm đang ${da>0?'thấp':'cao'} hơn ${alignT.n} khoảng ${Math.round(Math.abs(da))}°. Hãy ${da>0?'ngước lên':'hạ xuống'} cho tâm ngắm nằm đúng trên ${alignT.n} rồi bấm Khớp.`;return}
+  const d=((azOf(w)-lastFwdAz+540)%360)-180;   // turn the sky so the target sits on the reticle
+  alignOff=norm(alignOff+d);if(alignOff>180)alignOff-=360;
+  compassLock={n:alignT.n,t:Date.now(),d};
+  $('align').hidden=true;
+  setMsg(`Đã căn theo ${alignT.n} (chỉnh ${d>0?'+':''}${d.toFixed(1)}°). La bàn tạm khóa, dùng con quay.`);
+  alignT=null;
+}
+$('bAlign').onclick=openAlign;
+$('alOk').onclick=doAlign;
+$('alCancel').onclick=()=>{alignT=null;$('align').hidden=true};
 (function intro(){const c=$('intro');if(!c)return;const g=c.getContext('2d');let k=0;
   const pts=Array.from({length:140},()=>[Math.random(),Math.random()*.7,Math.random()]);
   (function loop(){if(!introRun)return;const w=c.width=innerWidth*DPR,h=c.height=innerHeight*DPR;g.clearRect(0,0,w,h);k+=.01;
