@@ -8,3 +8,7 @@
 - Hướng: la bàn + con quay hồi chuyển (DeviceOrientation), có thể bù hướng và góc nhìn trong Cài đặt.
 
 Mở bằng Safari (HTTPS) và cho phép Camera, Vị trí, Chuyển động & hướng.
+
+Tài liệu kỹ thuật chi tiết: [TECHNICAL.md](TECHNICAL.md)
+
+Dữ liệu sao © 2015 Olaf Frohn, [d3-celestial](https://github.com/ofrohn/d3-celestial) (BSD-3-Clause), nguồn gốc từ danh mục Hipparcos.
