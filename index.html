@@ -40,6 +40,7 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}
 #start small{opacity:.6;font-size:13px}
 #sheet{position:fixed;z-index:6;left:0;right:0;bottom:0;background:rgba(14,18,30,.94);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-radius:22px 22px 0 0;padding:18px max(18px,env(safe-area-inset-left)) max(22px,env(safe-area-inset-bottom));transform:translateY(105%);transition:transform .25s ease;max-height:80vh;overflow:auto;touch-action:pan-y}
 #sheet.open{transform:none}
+#diag{font:12px/1.5 ui-monospace,Menlo,monospace;opacity:.7;margin-top:10px;white-space:pre-wrap;-webkit-user-select:text;user-select:text}
 #sheet h2{margin:0 0 10px;font-size:18px}
 .row{display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:center;margin:14px 0}
 .row label{font-size:15px}.row output{font-size:14px;color:var(--gold);font-variant-numeric:tabular-nums}
@@ -87,6 +88,7 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}
   <label class="tg">Hành tinh, Mặt Trăng, Mặt Trời<input type="checkbox" id="tPlan"></label>
   <label class="tg">Đường chân trời và hướng<input type="checkbox" id="tHor"></label>
   <label class="tg">Tên Latin của chòm sao<input type="checkbox" id="tLat"></label>
+  <div id="diag" aria-live="off"></div>
   <div class="btns"><button id="bReset">Mặc định</button><button class="pri" id="bClose">Xong</button></div>
 </div>
 
@@ -210,18 +212,25 @@ const qmul=(a,b)=>[a[0]*b[0]-a[1]*b[1]-a[2]*b[2]-a[3]*b[3],a[0]*b[1]+a[1]*b[0]+a
 const qax=(x,y,z,deg)=>{const h=deg*D2R/2,s=Math.sin(h);return[Math.cos(h),x*s,y*s,z*s]};
 function qmat(q){const[w,x,y,z]=q;return[1-2*(y*y+z*z),2*(x*y-w*z),2*(x*z+w*y),2*(x*y+w*z),1-2*(x*x+z*z),2*(y*z-w*x),2*(x*z-w*y),2*(y*z+w*x),1-2*(x*x+y*y)]}
 let qT=null,qC=null,orient=null,lastOri=0,frozen=false;
-let headOff=null,absolute=false,compassAcc=null;
+let headOff=null,absolute=false,compassAcc=null,calN=0,rejN=0,topRel=null,dbgHz=0,raw=null;
 function scrAngle(){return(screen.orientation&&typeof screen.orientation.angle==='number')?screen.orientation.angle:(window.orientation||0)}
 function onOri(e,abs){
   if(e.alpha==null)return;
   lastOri=performance.now();useDrag=false;
-  let a=e.alpha;const b=e.beta,g=e.gamma;
+  let a=e.alpha;const b=e.beta,g=e.gamma;raw=e;
   if(typeof e.webkitCompassHeading==='number'&&e.webkitCompassHeading>=0){
     compassAcc=e.webkitCompassAccuracy;
-    // calibrate the relative alpha against the compass when pose is well-conditioned
-    if(Math.abs(g)<25&&b>15&&b<165){
-      const t=norm(360-e.webkitCompassHeading-a);
-      if(headOff==null)headOff=t;else{let df=((t-headOff+540)%360)-180;headOff=norm(headOff+df*.04)}
+    // iOS compass = heading of the phone's TOP edge (it flips 180° once the camera tilts above the horizon).
+    // Compute that same top-edge heading from the relative alpha and compare, so the offset is right in every pose.
+    const Mt=qmat(qmul(qmul(qax(0,0,1,a),qax(1,0,0,b)),qax(0,1,0,g)));
+    const hz=Math.hypot(Mt[1],Mt[4]);               // horizontal length of the top edge
+    topRel=norm(Math.atan2(Mt[1],Mt[4])*R2D);dbgHz=hz;
+    if(hz>0.5){                                       // ignore when the top edge points near-vertical (heading undefined, noisy)
+      const t=norm(topRel-e.webkitCompassHeading);
+      if(headOff==null){headOff=t;calN=1}
+      else{const df=((t-headOff+540)%360)-180;
+        if(calN<30||Math.abs(df)<25){headOff=norm(headOff+df*(calN<30?.2:.04));calN++} // fast start, then reject jumps >25°
+        else rejN++}
     }
     a+=headOff??0;
   }else if(abs||e.absolute){absolute=true}
@@ -420,6 +429,8 @@ function frame(t){
     if(compassAcc!=null&&compassAcc>25)m=(m?m+' ':'')+`La bàn sai số ±${Math.round(compassAcc)}°: lắc điện thoại hình số 8 để hiệu chỉnh.`;
     if(frozen)m='Đã dừng hình. '+m;
     $('tap').hidden=!needTap;
+    if($('sheet').classList.contains('open')){const f=x=>x==null?'—':(+x).toFixed(1);
+      $('diag').textContent=`Chẩn đoán: α ${f(raw&&raw.alpha)}  β ${f(raw&&raw.beta)}  γ ${f(raw&&raw.gamma)}\nLa bàn ${f(raw&&raw.webkitCompassHeading)} (±${f(compassAcc)})  cạnh trên ${f(topRel)}  hz ${f(dbgHz)}\nĐộ lệch ${f(headOff)}  hiệu chỉnh ${calN}  loại bỏ ${rejN}  camera ${f(az)}/${f(alt)}`}
     $('msg').textContent=m;
   }
 }

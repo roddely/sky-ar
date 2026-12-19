@@ -214,15 +214,41 @@ Ma trận quay từ hệ thiết bị sang hệ ENU là `R = Rz(α)·Rx(β)·Ry(
 
 ### 6.2 Đưa alpha về hướng Bắc thật (riêng iOS)
 
-Trên iOS, α chỉ là góc **tương đối**: mốc 0 là hướng của máy lúc trang bắt đầu nhận dữ liệu. Hướng la bàn thật nằm ở `webkitCompassHeading`. Ứng dụng ước lượng độ lệch giữa hai giá trị:
+Trên iOS, α chỉ là góc **tương đối**: mốc 0 là hướng của máy lúc trang bắt đầu nhận dữ liệu. Hướng la bàn thật nằm ở `webkitCompassHeading`. Giá trị này là **hướng của cạnh trên điện thoại** chiếu xuống mặt đất, không phải hướng camera:
+
+- Khi camera chĩa xuống hoặc ngang tầm mắt, hai hướng này trùng nhau.
+- Khi camera chĩa lên trời (β > 90°), cạnh trên quay về phía sau lưng người dùng, nên la bàn báo ngược 180°.
+
+Phiên bản đầu so la bàn trực tiếp với hướng camera, nên lật Bắc–Nam mỗi khi giơ máy lên trời. Lỗi này đã được sửa như sau.
+
+**Cách tính hiện tại** (hàm `onOri`):
 
 ```
-lệch_mới = (360 − webkitCompassHeading) − α
-headOff ← headOff + 0.04 · (lệch_mới − headOff)      // lọc thông thấp trên vòng tròn
-α_tuyệt_đối = α + headOff
+Mt      = R(α_tương_đối, β, γ)                    // ma trận tư thế dùng α tương đối
+top     = (Mt[1], Mt[4])                           // thành phần Đông, Bắc của cạnh trên máy
+hz      = |top|                                    // độ dài hình chiếu ngang
+topRel  = atan2(top.E, top.N)                      // hướng cạnh trên theo hệ tương đối
+lệch    = topRel − webkitCompassHeading
+α_tuyệt_đối = α_tương_đối + headOff
 ```
 
-Độ lệch chỉ được cập nhật khi tư thế máy cho kết quả ổn định: |γ| < 25° và 15° < β < 165°. Điều kiện này tránh vùng khóa gimbal và tránh lúc máy nằm úp. Vì độ lệch gần như không đổi theo thời gian, bộ lọc làm mượt nhiễu của la bàn mà không gây trễ khi xoay máy.
+Công thức đúng với mọi tư thế, kể cả khi máy nghiêng sang bên (γ ≠ 0).
+
+**Các biện pháp bảo vệ:**
+
+| Biện pháp | Chi tiết |
+|---|---|
+| Bỏ mẫu không xác định | Chỉ cập nhật khi `hz > 0.5`. Khi cạnh trên gần thẳng đứng (máy cầm dựng, hoặc chĩa thẳng lên thiên đỉnh), hướng của nó không xác định và la bàn rất nhiễu. Lúc đó giữ nguyên độ lệch và chỉ dùng con quay. |
+| Hiệu chỉnh nhanh lúc đầu | 30 mẫu đầu dùng hệ số 0,2, sau đó dùng hệ số 0,04 (lọc thông thấp trên vòng tròn). |
+| Loại bỏ nhiễu từ | Sau khi đã ổn định, loại mọi mẫu lệch quá 25° so với độ lệch hiện tại, ví dụ khi đi gần xe hay cột sắt. Số mẫu bị loại được đếm ở `rejN`. |
+
+**Kiểm chứng bằng mô phỏng** (`webkitCompassHeading` được giả lập là hướng cạnh trên máy):
+
+- **Code cũ:** sai 180° với mọi tư thế camera chĩa lên trên chân trời.
+- **Code mới:** sai 0° trong mọi tư thế đã thử, gồm camera từ −80° đến +88° so với chân trời, có thử thêm γ từ −20° đến 30°.
+- **Nhiễu từ +90° kéo dài 1 giây:** độ lệch giữ nguyên, 60/60 mẫu bị loại.
+
+**Dòng chẩn đoán** ở cuối bảng Cài đặt hiển thị α, β, γ, la bàn, sai số la bàn, hướng cạnh trên, `hz`, độ lệch, số mẫu đã hiệu chỉnh và đã loại, cùng hướng và độ cao của camera. Dòng này dùng để gỡ lỗi trên máy thật.
 
 Trên Android, sự kiện `deviceorientationabsolute` cho α tuyệt đối sẵn, nên không cần bước này.
 
@@ -416,7 +442,7 @@ Muốn hiển thị nhiều sao hơn, đổi ngưỡng `m>5.3` trong script và 
 | Giá trị mặc định | Hằng `DEF` |
 | Màu đường và chữ | Biến CSS `--gold`, `--line` và các chuỗi `rgba(...)` trong `frame()` |
 | Độ mượt khi xoay | Hệ số `k=.35` trong `frame()`. Nhỏ hơn thì mượt hơn nhưng trễ hơn. |
-| Tốc độ hiệu chỉnh la bàn | Hệ số `.04` trong `onOri()` |
+| Tốc độ hiệu chỉnh la bàn | Hệ số `.2` / `.04` và ngưỡng loại `25` trong `onOri()` |
 | Ngưỡng chọn "chòm ở tâm" | `bestD=Math.min(W,H)*.28` |
 | Thêm thiên thể | Mảng `PL` (phần tử quỹ đạo theo Schlyter) trong `bodies()` |
 
