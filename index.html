@@ -30,6 +30,7 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}
 #cSub{font-size:14px;opacity:.8}
 #msg{font-size:13px;color:#ffc89a;margin-top:2px}
 #msg:empty{display:none}
+#tap{position:fixed;z-index:4;left:50%;top:40%;transform:translateX(-50%);background:var(--gold);color:#111;font-weight:600;border-radius:999px;padding:14px 22px;min-height:48px;box-shadow:0 6px 24px rgba(0,0,0,.4)}
 #loc{font-size:12px;opacity:.65;font-variant-numeric:tabular-nums;margin-top:2px}#loc.warn{color:#ffc89a;opacity:1}
 #start{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;justify-content:flex-end;gap:16px;padding:max(24px,env(safe-area-inset-top)) 24px max(28px,env(safe-area-inset-bottom));background:radial-gradient(120% 70% at 50% 18%,#1b2a55 0%,#0a1022 45%,#03040a 100%)}
 #start canvas{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
@@ -64,6 +65,7 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}
   </div>
 </div>
 
+<button id="tap" hidden>Chạm vào đây để bật la bàn</button>
 <div class="hud" id="bottom">
   <div id="card">
     <div id="cName">Đang dò bầu trời…</div>
@@ -212,7 +214,7 @@ let headOff=null,absolute=false,compassAcc=null;
 function scrAngle(){return(screen.orientation&&typeof screen.orientation.angle==='number')?screen.orientation.angle:(window.orientation||0)}
 function onOri(e,abs){
   if(e.alpha==null)return;
-  lastOri=performance.now();
+  lastOri=performance.now();useDrag=false;
   let a=e.alpha;const b=e.beta,g=e.gamma;
   if(typeof e.webkitCompassHeading==='number'&&e.webkitCompassHeading>=0){
     compassAcc=e.webkitCompassAccuracy;
@@ -234,23 +236,48 @@ addEventListener('pointermove',e=>{if(!drag||!useDrag)return;const k=S.fov/inner
 addEventListener('pointerup',()=>drag=null);
 
 /* ---------- start ---------- */
-const video=$('cam');let camOK=false;
-$('go').onclick=async()=>{
-  $('go').disabled=true;$('go').textContent='Đang xin quyền…';
-  const msgs=[];
-  try{if(typeof DeviceOrientationEvent!=='undefined'&&DeviceOrientationEvent.requestPermission){const r=await DeviceOrientationEvent.requestPermission();if(r!=='granted')msgs.push('Chưa cho phép cảm biến hướng — đang dùng chế độ kéo tay.')}}catch(e){msgs.push('Không xin được quyền cảm biến.')}
+const video=$('cam');let camOK=false,started=false,oriBound=false,needTap=false;
+const hasMotionAPI=typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function';
+function bindOri(){if(oriBound)return;oriBound=true;
   addEventListener('deviceorientation',e=>onOri(e,false));
-  addEventListener('deviceorientationabsolute',e=>onOri(e,true));
+  addEventListener('deviceorientationabsolute',e=>onOri(e,true))}
+// iOS: resolves 'granted' without a tap while it still remembers the grant; otherwise it needs a tap
+async function askMotion(){
+  if(!hasMotionAPI)return true;
+  try{const r=await Promise.race([DeviceOrientationEvent.requestPermission(),new Promise(res=>setTimeout(()=>res('timeout'),2000))]);return r==='granted'}
+  catch(e){return false}}
+async function startCam(msgs){
   try{
     const st=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}}});
     video.srcObject=st;await video.play().catch(()=>{});camOK=true;
-  }catch(e){msgs.push('Không mở được camera ('+(e.name||'lỗi')+'). Vẫn hiển thị bản đồ sao.')}
+  }catch(e){msgs.push('Không mở được camera ('+(e.name||'lỗi')+'). Vẫn hiển thị bản đồ sao.')}}
+function remember(){try{localStorage.setItem('skyar-ok','1')}catch(e){}}
+async function start(auto){
+  if(started)return;started=true;
+  if(!auto){$('go').disabled=true;$('go').textContent='Đang xin quyền…'}
+  bindOri();
+  const msgs=[];
+  const motion=await askMotion();
+  if(!motion){if(auto){needTap=true;$('tap').hidden=false}else msgs.push('Chưa cho phép cảm biến hướng — đang dùng chế độ kéo tay.')}
+  await startCam(msgs);
   startGPS();
-  $('start').remove();introRun=false;
-  setTimeout(()=>{if(!orient){useDrag=true;msgs.push('Không có dữ liệu cảm biến: kéo màn hình để nhìn quanh.')}setMsg(msgs.join(' '))},1500);
+  if(camOK)remember();
+  const st=$('start');if(st)st.remove();introRun=false;
+  setTimeout(()=>{if(!orient&&!needTap){useDrag=true;msgs.push('Không có dữ liệu cảm biến: kéo màn hình để nhìn quanh.')}setMsg(msgs.join(' '))},1500);
   setMsg(msgs.join(' '));
   requestAnimationFrame(frame);
-};
+}
+$('go').onclick=()=>start(false);
+// one tap anywhere re-enables the compass when iOS has forgotten the motion grant
+addEventListener('click',async e=>{if(!needTap||e.target.closest('#sheet,#top'))return;
+  if(await askMotion()){needTap=false;$('tap').hidden=true}});
+// later visits: skip the start screen and open everything straight away
+(async()=>{
+  let ok=false;try{ok=localStorage.getItem('skyar-ok')==='1'}catch(e){}
+  if(!ok)return;
+  try{if(navigator.permissions){const q=await navigator.permissions.query({name:'camera'});if(q.state==='denied')return}}catch(e){}
+  start(true);
+})();
 function startGPS(){
   if(!navigator.geolocation){gpsErr='Trình duyệt không hỗ trợ định vị.';return}
   const ok=p=>{const c=p.coords;
@@ -392,6 +419,7 @@ function frame(t){
     if(gpsErr)m=(m?m+' ':'')+gpsErr;
     if(compassAcc!=null&&compassAcc>25)m=(m?m+' ':'')+`La bàn sai số ±${Math.round(compassAcc)}°: lắc điện thoại hình số 8 để hiệu chỉnh.`;
     if(frozen)m='Đã dừng hình. '+m;
+    $('tap').hidden=!needTap;
     $('msg').textContent=m;
   }
 }
